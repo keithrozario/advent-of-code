@@ -1,24 +1,15 @@
 from collections import Counter
+import os
 
-from itertools import groupby
-
-def find_free_space(physical_map, num_blocks):
-    """Finds the index of the first occurrence of n consecutive dots using groupby.
-
-    Args:
-        data: The list of characters.
-        n: The number of consecutive dots to search for.
-
-    Returns:
-        The index of the first dot in the sequence, or -1 if not found.
-    """
-    index = 0
-    for key, group in groupby(physical_map):
-        length = len(list(group))
-        if key == "." and length >= num_blocks:
-            return index
-        index += length
-    return -1
+def find_free_space(free_spaces, file_size, max_index):
+    """Finds the first free space block large enough for the file_size before max_index."""
+    for i, space in enumerate(free_spaces):
+        start_idx, length = space
+        if start_idx >= max_index:
+            return -1, -1
+        if length >= file_size:
+            return start_idx, i
+    return -1, -1
 
 def gen_physical_map(disk_map: str):
     """
@@ -34,40 +25,22 @@ def gen_physical_map(disk_map: str):
             for _ in range(num):
                 physical_map.append(str(int(i/2)))
         else: # free space
-            physical_map.extend('.' * num)
+            physical_map.extend(['.'] * num)
     
     return physical_map
 
+def find_first_free_block(physical_map, start_free, start_file):
+    # ⚡ Bolt optimization: continue search from last known index
+    try:
+        first_free = physical_map.index('.', start_free)
+    except ValueError:
+        first_free = len(physical_map)
 
-
-def find_first_free_block(physical_map):
-    first_free = physical_map.index('.')
-
-    for i in range(len(physical_map)-1, -1, -1):
-        if physical_map[i] != '.':
-            last_file_location = i
-            break
+    last_file_location = start_file
+    while last_file_location > -1 and physical_map[last_file_location] == '.':
+        last_file_location -= 1
 
     return first_free, last_file_location
-
-def find_last_file(physical_map, processed_file_ids):
-    """
-    Args:
-        physical_map: the map of the current list
-        processed_file_ids: list of file ids that have already been processed
-    returns:
-        the location and id of the last file
-        ignores any files already processed in 'processed_file_ids'
-    """
-
-    for i in range(len(physical_map)-1, -1, -1):
-        if physical_map[i] != '.':
-            if physical_map[i] not in processed_file_ids:
-                last_file_location = i
-                last_file_id = physical_map[i]
-                break
-
-    return last_file_location, last_file_id
 
 def swap_positions(last_file, first_free, physical_map):
     """
@@ -78,18 +51,27 @@ def swap_positions(last_file, first_free, physical_map):
     physical_map[first_free] = temp
     return physical_map
 
+
+base_path = os.path.dirname(os.path.abspath(__file__))
+
 ## Read in input txt
-with open("./09/input.txt", "r") as input:
+with open(os.path.join(base_path, "input.txt"), "r") as input:
     disk_map = input.read().strip()
 physical_map = gen_physical_map(disk_map=disk_map)
 
 # Re-arrange
+# ⚡ Bolt optimization: avoid O(N^2) search overhead by passing start indices
+first_free = 0
+last_file_location = len(physical_map) - 1
+
 while True:
-    first_free, last_file_location = find_first_free_block(physical_map)
+    first_free, last_file_location = find_first_free_block(physical_map, first_free, last_file_location)
     if first_free > last_file_location:
         break
     else:
         physical_map = swap_positions(last_file_location, first_free, physical_map)
+        first_free += 1
+        last_file_location -= 1
 
 # Calculate checksum
 checksum = 0
@@ -104,24 +86,48 @@ print(f"Checksum for part 1: {checksum}")
 # Part two
 
 ## Read in input txt
-with open("./09/input.txt", "r") as input:
+with open(os.path.join(base_path, "input.txt"), "r") as input:
     disk_map = input.read().strip()
 
 physical_map = gen_physical_map(disk_map=disk_map)
 file_sizes = Counter(physical_map)
-processed_file_ids = []
 
 curr_file_id = int(list(file_sizes.keys())[-1])
 
+# ⚡ Bolt optimization: explicit tracking of free spaces and files
+# rather than rescanning the map every time reduces the process from O(N^2) to O(N).
+free_spaces = []
+file_locations = {}
+curr_idx = 0
+for i, num_str in enumerate(disk_map):
+    num = int(num_str)
+    if i % 2 == 0:
+        fid = i // 2
+        file_locations[fid] = curr_idx
+    else:
+        if num > 0:
+            free_spaces.append((curr_idx, num))
+    curr_idx += num
+
 while True:
-    curr_file_location = physical_map.index(str(curr_file_id))
+    curr_file_location = file_locations[curr_file_id]
     file_size = file_sizes[str(curr_file_id)]
-    first_block = find_free_space(physical_map=physical_map, num_blocks=file_size)
-    if first_block > -1 and first_block < curr_file_location:
-        for _ in range(file_size):
-            physical_map = swap_positions(curr_file_location, first_block, physical_map)
-            curr_file_location += 1
-            first_block += 1
+
+    first_block, free_space_idx = find_free_space(free_spaces, file_size, curr_file_location)
+
+    if first_block > -1:
+        # Update physical map
+        for i in range(file_size):
+            physical_map[curr_file_location + i] = '.'
+            physical_map[first_block + i] = str(curr_file_id)
+
+        # Update free_spaces
+        start_idx, length = free_spaces[free_space_idx]
+        if length == file_size:
+            free_spaces.pop(free_space_idx)
+        else:
+            free_spaces[free_space_idx] = (start_idx + file_size, length - file_size)
+
     curr_file_id -= 1 
     if curr_file_id == 1:
         break
