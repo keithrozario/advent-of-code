@@ -1,6 +1,3 @@
-from itertools import combinations
-
-
 def create_segments(instruction: str, size: int) -> list[str]:
     """
     Segments an instruction into segments of <size>.
@@ -14,11 +11,17 @@ def create_segments(instruction: str, size: int) -> list[str]:
 
 def compare_segments(segments: list[str]) -> bool:
 
-    for segment_1, segment_2 in combinations(segments, 2):
-        for i in range(len(segment_1)):
-            if segment_1[i] == "?" or segment_2[i] == "?":
-                continue
-            elif segment_1[i] != segment_2[i]:
+    master_segment = segments[0]
+
+    for segment in segments[1:]:
+        for i in range(len(segment)):
+            if segment[i] == "?":
+                pass
+            elif master_segment[i] == "?":
+                master_segment = (
+                    master_segment[:i] + segment[i] + master_segment[i + 1 :]
+                )
+            elif master_segment[i] != segment[i]:
                 return False
 
     return True
