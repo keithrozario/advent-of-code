@@ -22,5 +22,7 @@ In the elegant solution, we reduced the number of permutations by assuming each 
 
 The one commmonality was "get_points", we got all points on the board and saved them as a list of tuples. This was a very good helper function and exists across both answers (aside from the read-file function).
 
+I'm just so happy that my thinking on the problem cleared up -- somewhere while showering actually :) ... and that clarity translated to a much cleaner and simpler solution.
+
 
 

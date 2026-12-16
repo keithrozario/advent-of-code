@@ -35,10 +35,9 @@ def count_squares(points: list[tuple[int, int]], grid: list[list[str]]) -> int:
             and x[1] > top_left_point[1]
             and x != top_left_point
         ]
-        # print(f"{top_left_point} : {top_right_points}")
         for top_right_point in top_right_points:
-            delta_row = top_right_point[0] - top_left_point[0]  # -2
-            delta_col = top_right_point[1] - top_left_point[1]  # 4
+            delta_row = top_right_point[0] - top_left_point[0]
+            delta_col = top_right_point[1] - top_left_point[1]
             bottom_right_point = (
                 top_left_point[0] + delta_col,
                 top_left_point[1] - delta_row,
