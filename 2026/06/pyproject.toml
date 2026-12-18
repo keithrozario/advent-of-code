@@ -1,0 +1,19 @@
+[project]
+name = "06"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "keith Rozario", email = "keith@keithrozario.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "networkx>=3.6.1",
+]
+
+[project.scripts]
+06 = "06:main"
+
+[build-system]
+requires = ["uv_build>=0.12.16,<0.13.0"]
+build-backend = "uv_build"
