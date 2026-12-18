@@ -24,101 +24,94 @@ def get_corners(G: nx.Graph) -> list:
     return corners
 
 
-def get_min_distance_to_perimeter(G: nx.Graph, perimeter_path, node) -> int:
+def get_min_distance_to_side(G: nx.Graph, side_path, node) -> int:
 
     min_distance = min(
-        nx.shortest_path_length(G, source=node, target=perimeter_node)
-        for perimeter_node in perimeter_path
+        nx.shortest_path_length(G, source=node, target=side_node)
+        for side_node in side_path
     )
 
     return min_distance
 
 
-def get_perimeters(G: nx.Graph, corners: list) -> list:
+def get_sides(G: nx.Graph, corners: list) -> list:
 
     paths = []
     for corner_1, corner_2 in combinations(corners, r=2):
         paths.append(nx.shortest_path(G, source=corner_1, target=corner_2))
 
-    perimeter_paths = sorted(paths, key=len)[:4]
+    side_paths = sorted(paths, key=len)[:4]
 
-    return perimeter_paths
+    return side_paths
 
 
-def get_perimeter_to_node_distances(G: nx.Graph, perimeter_paths: list, nodes):
+def get_side_to_node_distances(G: nx.Graph, side_paths: list, nodes) -> dict:
 
-    perimeter_to_node_distance = {}
-    for i, perimeter_path in enumerate(perimeter_paths):
+    side_to_node_distance = {}
+    for i, side_path in enumerate(side_paths):
         distance = {}
         for node in nodes:
-            distance[node] = get_min_distance_to_perimeter(G, perimeter_path, node)
-        perimeter_to_node_distance[i] = distance
+            distance[node] = get_min_distance_to_side(G, side_path, node)
+        side_to_node_distance[i] = distance
 
-    return perimeter_to_node_distance
+    return side_to_node_distance
 
 
 def get_axis_and_offset(
-    perimeter_to_node_distance: dict, node_coordinates: dict
-) -> tuple:
+    side_to_node_distance: dict, node_coordinates: dict, side_paths: list
+) -> tuple[list, int, list, int]:
 
-    for perimeter in perimeter_to_node_distance.keys():
+    for side in side_to_node_distance.keys():
         if (
-            perimeter_to_node_distance[perimeter]["1"]
-            - perimeter_to_node_distance[perimeter]["2"]
+            side_to_node_distance[side]["1"] - side_to_node_distance[side]["2"]
             == node_coordinates["1"][0] - node_coordinates["2"][0]
         ):
             # x-axis
-            x_offset = (
-                node_coordinates["1"][0] - perimeter_to_node_distance[perimeter]["1"]
-            )
-            x_axis = perimeter_paths[perimeter]
+            x_offset = node_coordinates["1"][0] - side_to_node_distance[side]["1"]
+            x_axis = side_paths[side]
 
         if (
-            perimeter_to_node_distance[perimeter]["1"]
-            - perimeter_to_node_distance[perimeter]["2"]
+            side_to_node_distance[side]["1"] - side_to_node_distance[side]["2"]
             == node_coordinates["1"][1] - node_coordinates["2"][1]
         ):
-            y_offset = (
-                node_coordinates["1"][1] - perimeter_to_node_distance[perimeter]["1"]
-            )
-            y_axis = perimeter_paths[perimeter]
+            y_offset = node_coordinates["1"][1] - side_to_node_distance[side]["1"]
+            y_axis = side_paths[side]
 
     return x_axis, x_offset, y_axis, y_offset
 
 
-def get_coordinate(G: nx.Graph, x_axis, x_offset, y_axis, y_offset, node):
-    x_coordinate = get_min_distance_to_perimeter(G, x_axis, node) + x_offset
-    y_coordinate = get_min_distance_to_perimeter(G, y_axis, node) + y_offset
+def get_coordinate(
+    G: nx.Graph, x_axis, x_offset, y_axis, y_offset, node
+) -> tuple[int, int]:
+    x_coordinate = get_min_distance_to_side(G, x_axis, node) + x_offset
+    y_coordinate = get_min_distance_to_side(G, y_axis, node) + y_offset
 
     return x_coordinate, y_coordinate
 
 
+def get_node_coordinate(
+    G: nx.Graph, sample_node_coordinates: dict, node
+) -> tuple[int, int]:
+    corners = get_corners(G)
+    side_paths = get_sides(G, corners)
+    side_to_node_distance = get_side_to_node_distances(
+        G, side_paths, sample_node_coordinates.keys()
+    )
+
+    x_axis, x_offset, y_axis, y_offset = get_axis_and_offset(
+        side_to_node_distance, sample_node_coordinates, side_paths
+    )
+
+    node_coordinate = get_coordinate(G, x_axis, x_offset, y_axis, y_offset, node)
+
+    return node_coordinate
+
+
 G = create_graph_from_file("sample.txt")
-node_coordinates = {"1": (11, 20), "2": (10, 22), "3": (12, 20)}
+sample_node_coordinates = {"1": (11, 20), "2": (10, 22), "3": (12, 20)}
+assert get_node_coordinate(G, sample_node_coordinates, "7") == (12, 22)
 
-corners = get_corners(G)
-perimeter_paths = get_perimeters(G, corners)
-perimeter_to_node_distance = get_perimeter_to_node_distances(
-    G, perimeter_paths, node_coordinates.keys()
-)
-
-x_axis, x_offset, y_axis, y_offset = get_axis_and_offset(
-    perimeter_to_node_distance, node_coordinates
-)
-
-assert get_coordinate(G, x_axis, x_offset, y_axis, y_offset, "7") == (12, 22)
 
 G = create_graph_from_file("input.txt")
-node_coordinates = {"1": (47, 30), "2": (29, 59), "3": (56, 35)}
-
-corners = get_corners(G)
-perimeter_paths = get_perimeters(G, corners)
-perimeter_to_node_distance = get_perimeter_to_node_distances(
-    G, perimeter_paths, node_coordinates.keys()
-)
-
-x_axis, x_offset, y_axis, y_offset = get_axis_and_offset(
-    perimeter_to_node_distance, node_coordinates
-)
-
-print(get_coordinate(G, x_axis, x_offset, y_axis, y_offset, "2026"))
+sample_node_coordinates = {"1": (47, 30), "2": (29, 59), "3": (56, 35)}
+print(get_node_coordinate(G, sample_node_coordinates, "2026"))
